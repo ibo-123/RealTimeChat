@@ -9,8 +9,9 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Day 1 chat client.
- * Connects to localhost on port 5000 and exchanges text messages with the server.
+ * Day 2 chat client.
+ * Connects to localhost on port 5000.
+ * One thread reads server messages while the main thread sends user input.
  */
 public class ChatClient {
 
@@ -24,61 +25,68 @@ public class ChatClient {
         Scanner scanner = null;
 
         try {
-            // Open a TCP connection to the server
             socket = new Socket(HOST, PORT);
             System.out.println("Connected to chat server at " + HOST + ":" + PORT);
             System.out.println("Type a message and press Enter. Type /quit to exit.");
 
-            // Set up text streams for sending and receiving messages
             reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             writer = new PrintWriter(socket.getOutputStream(), true);
             scanner = new Scanner(System.in);
 
+            // Read incoming messages on a separate thread so the user can keep typing
+            BufferedReader serverReader = reader;
+            Thread receiverThread = new Thread(() -> receiveMessages(serverReader));
+            receiverThread.start();
+
             while (true) {
                 System.out.print("You: ");
                 if (!scanner.hasNextLine()) {
-                    // User closed the input (for example Ctrl+D)
                     writer.println("/quit");
-                    String goodbye = reader.readLine();
-                    if (goodbye != null) {
-                        System.out.println(goodbye);
-                    }
                     break;
                 }
 
                 String userMessage = scanner.nextLine();
-
-                // Send the typed message to the server
                 writer.println(userMessage);
 
-                // Wait for the server's response
-                String serverResponse = reader.readLine();
-                if (serverResponse == null) {
-                    System.out.println("Server closed the connection.");
-                    break;
-                }
-                System.out.println(serverResponse);
-
-                // Exit after /quit has been sent and the server has replied
                 if (userMessage.equalsIgnoreCase("/quit")) {
-                    System.out.println("Disconnected from the server.");
                     break;
                 }
             }
+
+            // Give the receiver a moment to print the goodbye message
+            receiverThread.join(1000);
+            System.out.println("Disconnected from the server.");
         } catch (IOException e) {
             System.out.println("Client error: Could not connect or communicate with the server.");
             System.out.println("Make sure the server is running on port " + PORT + ".");
             System.out.println("Details: " + e.getMessage());
         } catch (NoSuchElementException e) {
             System.out.println("Input closed. Disconnecting...");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Client interrupted. Disconnecting...");
         } finally {
             closeResources(scanner, reader, writer, socket);
         }
     }
 
     /**
-     * Close streams and the socket so the connection is released.
+     * Continuously print messages received from the server.
      */
+    private static void receiveMessages(BufferedReader reader) {
+        try {
+            String serverMessage;
+            while ((serverMessage = reader.readLine()) != null) {
+                System.out.println();
+                System.out.println(serverMessage);
+                System.out.print("You: ");
+            }
+        } catch (IOException e) {
+            System.out.println();
+            System.out.println("Connection to the server was closed.");
+        }
+    }
+
     private static void closeResources(Scanner scanner, BufferedReader reader,
                                        PrintWriter writer, Socket socket) {
         try {
