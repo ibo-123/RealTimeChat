@@ -8,8 +8,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Day 2 chat server.
+ * Day 2/Day 3 chat server.
  * Accepts many TCP clients on port 5000 and handles each client on its own thread.
+ * Browser users reach this same server through WebSocketBridge.
  */
 public class ChatServer {
 
@@ -62,6 +63,7 @@ public class ChatServer {
     public void addClient(ClientHandler clientHandler) {
         connectedClients.add(clientHandler);
         System.out.println("Active clients: " + connectedClients.size());
+        broadcastUserList();
     }
 
     /**
@@ -78,11 +80,34 @@ public class ChatServer {
     }
 
     /**
+     * Send the current list of usernames to every connected client.
+     * The browser uses this list for the sidebar.
+     */
+    public void broadcastUserList() {
+        StringBuilder names = new StringBuilder();
+
+        for (ClientHandler client : connectedClients) {
+            if (names.length() > 0) {
+                names.append(",");
+            }
+            names.append(client.getClientName());
+        }
+
+        String userListMessage = "Server: USERS " + names;
+        System.out.println(userListMessage);
+
+        for (ClientHandler client : connectedClients) {
+            client.sendMessage(userListMessage);
+        }
+    }
+
+    /**
      * Remove a client after it disconnects so the list stays accurate.
      */
     public void removeClient(ClientHandler clientHandler) {
         connectedClients.remove(clientHandler);
         broadcast("Server: " + clientHandler.getClientName() + " left the chat.", clientHandler);
+        broadcastUserList();
         System.out.println("Active clients: " + connectedClients.size());
     }
 

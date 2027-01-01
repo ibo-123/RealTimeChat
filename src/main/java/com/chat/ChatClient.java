@@ -77,6 +77,10 @@ public class ChatClient {
         try {
             String serverMessage;
             while ((serverMessage = reader.readLine()) != null) {
+                // The browser sidebar uses this list; terminal users do not need it
+                if (serverMessage.startsWith("Server: USERS ")) {
+                    continue;
+                }
                 System.out.println();
                 System.out.println(serverMessage);
                 System.out.print("You: ");
