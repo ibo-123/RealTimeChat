@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealTime Chat</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="join-screen" id="joinScreen">
+        <form class="join-card" id="joinForm">
+            <p class="eyebrow">University socket project</p>
+            <h1>RealTime Chat</h1>
+            <p class="join-text">Enter a username to join the shared chat room.</p>
+            <label for="usernameInput">Username</label>
+            <input id="usernameInput" name="username" type="text" maxlength="20" placeholder="Your name" autocomplete="off" required>
+            <button type="submit">Join chat</button>
+            <p class="join-status" id="joinStatus"></p>
+        </form>
+    </div>
+
+    <div class="app hidden" id="chatApp">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2>Online</h2>
+                <button class="sidebar-toggle" id="closeSidebar" type="button" aria-label="Close user list">Close</button>
+            </div>
+            <ul class="user-list" id="userList"></ul>
+        </aside>
+
+        <main class="chat-panel">
+            <header class="chat-header">
+                <div>
+                    <button class="menu-button" id="openSidebar" type="button">Users</button>
+                    <h1>RealTime Chat</h1>
+                    <p class="current-user" id="currentUserLabel"></p>
+                </div>
+                <div class="header-actions">
+                    <span class="status-pill" id="connectionStatus">Connecting</span>
+                    <button class="leave-button" id="leaveButton" type="button">Leave</button>
+                </div>
+            </header>
+
+            <section class="messages" id="messageList" aria-live="polite"></section>
+
+            <form class="composer" id="messageForm">
+                <input id="messageInput" type="text" maxlength="300" placeholder="Type a message" autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
