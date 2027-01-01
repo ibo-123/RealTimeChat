@@ -9,7 +9,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Day 2 chat client.
+ * Day 2 gggggchat client.
  * Connects to localhost on port 5000.
  * One thread reads server messages while the main thread sends user input.
  */
