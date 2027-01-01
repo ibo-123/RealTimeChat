@@ -1,84 +1,99 @@
 package com.chat;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Day 1 chat server.
- * Listens for one TCP client on port 5000 and exchanges text messages.
+ * Day 2 chat server.
+ * Accepts many TCP clients on port 5000 and handles each client on its own thread.
  */
 public class ChatServer {
 
     private static final int PORT = 5000;
 
+    // Thread-safe list of currently connected clients
+    private final List<ClientHandler> connectedClients = new CopyOnWriteArrayList<>();
+    private final AtomicInteger clientCounter = new AtomicInteger(1);
+
     public static void main(String[] args) {
+        ChatServer chatServer = new ChatServer();
+        chatServer.start();
+    }
+
+    /**
+     * Start listening and keep accepting new clients until the server is stopped.
+     */
+    public void start() {
         ServerSocket serverSocket = null;
-        Socket clientSocket = null;
-        BufferedReader reader = null;
-        PrintWriter writer = null;
 
         try {
-            // Create a server socket that listens on the chosen port
             serverSocket = new ServerSocket(PORT);
             System.out.println("Chat server started on port " + PORT);
-            System.out.println("Waiting for a client to connect...");
+            System.out.println("Waiting for clients to connect...");
 
-            // accept() blocks until a client connects, then returns that client's socket
-            clientSocket = serverSocket.accept();
-            System.out.println("Client connected: " + clientSocket.getInetAddress().getHostAddress());
+            // Keep running so new clients can join even after others disconnect
+            while (true) {
+                Socket clientSocket = serverSocket.accept();
+                String clientName = "Client-" + clientCounter.getAndIncrement();
 
-            // Set up text streams for receiving and sending messages
-            reader = new BufferedReader(new InputStreamReader(clientSocket.getInputStream()));
-            writer = new PrintWriter(clientSocket.getOutputStream(), true);
+                System.out.println(clientName + " connected: "
+                        + clientSocket.getInetAddress().getHostAddress());
 
-            String clientMessage;
-            // Keep reading until the client disconnects (readLine() returns null)
-            while ((clientMessage = reader.readLine()) != null) {
-                System.out.println("Client: " + clientMessage);
+                ClientHandler clientHandler = new ClientHandler(clientSocket, this, clientName);
 
-                if (clientMessage.equalsIgnoreCase("/quit")) {
-                    writer.println("Server: Goodbye. You have been disconnected.");
-                    System.out.println("Client requested to quit.");
-                    break;
-                }
-
-                // Send a response back to the client
-                writer.println("Server received: " + clientMessage);
+                // Each client is handled independently on a separate thread
+                Thread clientThread = new Thread(clientHandler);
+                clientThread.start();
             }
-
-            System.out.println("Client disconnected.");
         } catch (IOException e) {
             System.out.println("Server error: " + e.getMessage());
         } finally {
-            closeResources(reader, writer, clientSocket, serverSocket);
+            closeServerSocket(serverSocket);
         }
     }
 
     /**
-     * Close streams and sockets so the port and connection are released.
+     * Add a client after its streams are ready to receive messages.
      */
-    private static void closeResources(BufferedReader reader, PrintWriter writer,
-                                       Socket clientSocket, ServerSocket serverSocket) {
+    public void addClient(ClientHandler clientHandler) {
+        connectedClients.add(clientHandler);
+        System.out.println("Active clients: " + connectedClients.size());
+    }
+
+    /**
+     * Send a message to every connected client except the sender.
+     */
+    public void broadcast(String message, ClientHandler sender) {
+        System.out.println("Broadcast: " + message);
+
+        for (ClientHandler client : connectedClients) {
+            if (client != sender) {
+                client.sendMessage(message);
+            }
+        }
+    }
+
+    /**
+     * Remove a client after it disconnects so the list stays accurate.
+     */
+    public void removeClient(ClientHandler clientHandler) {
+        connectedClients.remove(clientHandler);
+        broadcast("Server: " + clientHandler.getClientName() + " left the chat.", clientHandler);
+        System.out.println("Active clients: " + connectedClients.size());
+    }
+
+    private void closeServerSocket(ServerSocket serverSocket) {
         try {
-            if (reader != null) {
-                reader.close();
-            }
-            if (writer != null) {
-                writer.close();
-            }
-            if (clientSocket != null && !clientSocket.isClosed()) {
-                clientSocket.close();
-            }
             if (serverSocket != null && !serverSocket.isClosed()) {
                 serverSocket.close();
             }
-            System.out.println("Server resources closed.");
+            System.out.println("Server socket closed.");
         } catch (IOException e) {
-            System.out.println("Error while closing server resources: " + e.getMessage());
+            System.out.println("Error while closing server socket: " + e.getMessage());
         }
     }
 }
